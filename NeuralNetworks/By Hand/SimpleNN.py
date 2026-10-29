@@ -4,7 +4,10 @@ class SimpleNN():
     def __init__(self, input_size: int, 
                        hidden_layer: list, 
                        output_size: int = 1, 
-                       learning_rate: float = 0.001):
+                       learning_rate: float = 0.001,
+                       hidden_activation: str = "ReLu",
+                       output_Activation: str = "ReLu",
+                       loss_function: str = "mape"):
         self.input_size = input_size
         self.hidden_layer = hidden_layer
         self.output_size = output_size
@@ -13,6 +16,10 @@ class SimpleNN():
         self.layers = [input_size, *hidden_layer, output_size]
         self.CACHE = dict()
         self._init_parameters()
+
+        self.hidden_activation = hidden_activation
+        self.output_Activation = output_Activation
+        self.loss_function = loss_function
 
     def _init_parameters(self):
         self.parameters = dict()
@@ -28,17 +35,28 @@ class SimpleNN():
             self.CACHE[f'a{i}'] = self._relu(self.CACHE[f'z{i}'])
         return self.CACHE[f'a{len(self.layers)-1}']
 
+    # TODO Wiecej felxibility do loss function 
     def _loss_function(self, y_true, y_pred, eps = 0.001, derivative = False):
         if not derivative:
             return np.mean(np.abs((y_pred - y_true) / (y_true + eps))) * 100.0
         else:
             return (100.0 / len(y_true) * np.sign(y_pred - y_true) / np.abs(y_true))
 
+    # TODO derative, double check
+    def _loss_soft_max(self, y_raw):
+        y_pred = np.exp(y_raw) / np.sum(np.exp(y_raw))
+        return y_pred
+
     def _relu(self, z, derivative = False):
         if not derivative:
             return np.where(z > 0, z, 0)
         else:
             return np.where(z > 0, 1, 0)
+
+    # TODO derivative, double check
+    def _cross_entropy(self, y_pred, y_true):
+        loss = np.sum(-y_true * np.log(y_pred))
+        return loss
 
     def _back_prop(self, y_true, y_pred):
         for i in reversed(range(1,len(self.layers))):
@@ -58,7 +76,6 @@ class SimpleNN():
         return
 
     def train(self, X, Y, epochs=100, batch_size=32):
-
         assert X.shape[0] == Y.shape[0], "X and Y have different num of observations"
         assert Y.shape[1] == 1, "Y has more than 1 column"
 
@@ -118,3 +135,6 @@ Y = (
 
 sn = SimpleNN(3, [5,3], 1)
 sn.train(X, Y, epochs=20, batch_size=3)
+
+# 1 SHARED UTILS plik
+# 2 Regression NN oraz Classification NN
