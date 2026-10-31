@@ -1,6 +1,6 @@
 import numpy as np
 
-class SimpleNN():
+class RegressionNN():
     def __init__(self, input_size: int, 
                        hidden_layer: list, 
                        output_size: int = 1, 
@@ -42,21 +42,11 @@ class SimpleNN():
         else:
             return (100.0 / len(y_true) * np.sign(y_pred - y_true) / np.abs(y_true))
 
-    # TODO derative, double check
-    def _loss_soft_max(self, y_raw):
-        y_pred = np.exp(y_raw) / np.sum(np.exp(y_raw))
-        return y_pred
-
     def _relu(self, z, derivative = False):
         if not derivative:
             return np.where(z > 0, z, 0)
         else:
             return np.where(z > 0, 1, 0)
-
-    # TODO derivative, double check
-    def _cross_entropy(self, y_pred, y_true):
-        loss = np.sum(-y_true * np.log(y_pred))
-        return loss
 
     def _back_prop(self, y_true, y_pred):
         for i in reversed(range(1,len(self.layers))):
@@ -133,7 +123,7 @@ Y = (
     + 5
 )
 
-sn = SimpleNN(3, [5,3], 1)
+sn = RegressionNN(3, [5,3], 1)
 sn.train(X, Y, epochs=20, batch_size=3)
 
 # 1 SHARED UTILS plik
