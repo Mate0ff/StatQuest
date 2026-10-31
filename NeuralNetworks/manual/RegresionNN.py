@@ -9,7 +9,7 @@ class RegressionNN:
         output_size: int = 1,
         learning_rate: float = 0.01,
         hidden_activation: str = "relu",
-        loss_function: str = "mape",
+        loss_function: str = "mse",
         seed=42,
     ):
         self.input_size = input_size
@@ -43,25 +43,29 @@ class RegressionNN:
 
     def _forward_pass(self, X):
         """
-        Forward pass algorithm
+        Forward pass algorithm (ReLU in hidden layers, linear output)
         """
-        self.CACHE[f"a0"] = X
+        last = len(self.layers) - 1
+        self.CACHE["a0"] = X
         for i in range(1, len(self.layers)):
             self.CACHE[f"z{i}"] = (
                 self.CACHE[f"a{i-1}"] @ self.parameters[f"w{i}"]
                 + self.parameters[f"b{i}"]
             )
-            self.CACHE[f"a{i}"] = self._relu(self.CACHE[f"z{i}"])
-        return self.CACHE[f"a{len(self.layers)-1}"]
+            if i == last:
+                self.CACHE[f"a{i}"] = self.CACHE[f"z{i}"]  # linear output
+            else:
+                self.CACHE[f"a{i}"] = self._relu(self.CACHE[f"z{i}"])
+        return self.CACHE[f"a{last}"]
 
-    def _loss_function(self, y_true, y_pred, eps=0.001, derivative=False):
+    def _loss_function(self, y_true, y_pred, derivative=False):
         """
-        MAPE loss
+        MSE loss
         """
         if not derivative:
-            return np.mean(np.abs((y_pred - y_true) / (y_true + eps))) * 100.0
+            return np.mean((y_pred - y_true) ** 2)
         else:
-            return 100.0 / len(y_true) * np.sign(y_pred - y_true) / np.abs(y_true)
+            return 2.0 * (y_pred - y_true) / y_true.shape[0]
 
     def _relu(self, z, derivative=False):
         """
@@ -76,18 +80,20 @@ class RegressionNN:
         """
         Backpropagation algorithm
         """
+        last = len(self.layers) - 1
         for i in reversed(range(1, len(self.layers))):
-            if i == (len(self.layers) - 1):
-                self.CACHE[f"da{i}"] = self._loss_function(
+            if i == last:
+                self.CACHE[f"dz{i}"] = self._loss_function(
                     y_true, y_pred, derivative=True
                 )
             else:
                 self.CACHE[f"da{i}"] = (
                     self.CACHE[f"dz{i+1}"] @ self.parameters[f"w{i+1}"].T
                 )
-            self.CACHE[f"dz{i}"] = (
-                self._relu(self.CACHE[f"z{i}"], derivative=True) * self.CACHE[f"da{i}"]
-            )
+                self.CACHE[f"dz{i}"] = (
+                    self._relu(self.CACHE[f"z{i}"], derivative=True)
+                    * self.CACHE[f"da{i}"]
+                )
             self.CACHE[f"dw{i}"] = self.CACHE[f"a{i-1}"].T @ self.CACHE[f"dz{i}"]
             self.CACHE[f"db{i}"] = np.sum(self.CACHE[f"dz{i}"], axis=0, keepdims=True)
         return
@@ -110,9 +116,9 @@ class RegressionNN:
 
         n_samples = X.shape[0]
         for e in range(epochs):
-            indicies = self.rng.permutation(n_samples)
-            X_shuffled = X[indicies]
-            Y_shuffled = Y[indicies]
+            indices = self.rng.permutation(n_samples)
+            X_shuffled = X[indices]
+            Y_shuffled = Y[indices]
 
             epoch_loss = 0.0
             for start in range(0, n_samples, batch_size):
