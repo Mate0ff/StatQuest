@@ -33,11 +33,11 @@ class ClassificationNN:
         for i in range(1, len(self.layers)):
             if self.hidden_activation == "relu":  # HE + ReLU
                 self.parameters[f"w{i}"] = self.rng.standard_normal(
-                    self.layers[i - 1], self.layers[i]
+                    (self.layers[i - 1], self.layers[i])
                 ) * np.sqrt(2 / self.layers[i - 1])
             else:
                 self.parameters[f"w{i}"] = self.rng.standard_normal(
-                    self.layers[i - 1], self.layers[i]
+                    (self.layers[i - 1], self.layers[i])
                 )
             self.parameters[f"b{i}"] = np.zeros((1, self.layers[i]))
         return
