@@ -26,19 +26,23 @@ class Conv2D:
     def _forward(self, input):
         layer_input = np.pad(input, (self.padding,self.padding), 'constant', constant_values=0) # Pad
         fm_size = int(((layer_input.shape[1] - self.kernel_size + 2*self.padding) / self.stride) + 1) # Feat map size
-        feature_map = np.zeros((fm_size,fm_size))
+        feature_map = np.zeros((fm_size,fm_size)) 
 
-        for k, kernel in enumerate(self.weights): # Iterate over kernels
+        for k, kernel in enumerate(self.weights):  # Iterate over kernels
             i = 0
             for height in range(0,layer_input.shape[1], self.stride): # moving down
-                if height+self.kernel_size + 2 > layer_input.shape[1]: # edge case
+                if height+self.kernel_size + 2 > layer_input.shape[1]:
                     continue
                 j = 0
-                for width in range(0, layer_input.shape[1], self.stride): # moving up
-                    if width+self.kernel_size + 2 > layer_input.shape[1]: # edge case
+                for width in range(0, layer_input.shape[1], self.stride): # moving right
+                    if width+self.kernel_size + 2 > layer_input.shape[1]:
                         continue
-                    fm_value = (layer_input[width:(width+self.kernel_size),height:(height+self.kernel_size)] * kernel) + self.bias[k] # dot prod
-                    fm_value = np.sum(fm_value) # sum
+                    temp = np.zeros((self.kernel_size,self.kernel_size)) # tmp array to store channel values
+                    for z, channel in enumerate(kernel):
+                        channel_value = (layer_input[width:(width+self.kernel_size),height:(height+self.kernel_size),z] * channel) # channel value
+                        temp += channel_value # sum of channel values
+                    temp += self.bias[k] # sum of channel values + bias
+                    fm_value = np.sum(temp) # aggregate
                     feature_map[i,j] = fm_value # assign
                     j += 1
                 i+=1
