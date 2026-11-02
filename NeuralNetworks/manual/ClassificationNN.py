@@ -1,4 +1,5 @@
 import numpy as np
+from manual.utils.act_fun import relu, softmax
 
 # TODO Sprawdzicz y wysypuje sie dla probki 1
 # TODO more activation functions
@@ -53,27 +54,10 @@ class ClassificationNN:
                 + self.parameters[f"b{i}"]
             )
             if i == len(self.layers) - 1:
-                self.CACHE[f"a{i}"] = self._softmax(self.CACHE[f"z{i}"])
+                self.CACHE[f"a{i}"] = softmax(self.CACHE[f"z{i}"])
             else:
-                self.CACHE[f"a{i}"] = self._relu(self.CACHE[f"z{i}"])
+                self.CACHE[f"a{i}"] = relu(self.CACHE[f"z{i}"])
         return self.CACHE[f"a{len(self.layers)-1}"]
-
-    def _softmax(self, y_raw):
-        """
-        Softmax
-        """
-        y_raw = y_raw - np.max(y_raw, axis=1, keepdims=True)
-        exp = np.exp(y_raw)
-        return exp / np.sum(exp, axis=1, keepdims=True)
-
-    def _relu(self, z, derivative=False):
-        """
-        ReLU activation
-        """
-        if not derivative:
-            return np.where(z > 0, z, 0)
-        else:
-            return np.where(z > 0, 1, 0)
 
     def _loss_function(self, y_true, y_pred):
         """
@@ -103,7 +87,7 @@ class ClassificationNN:
                     self.CACHE[f"dz{i+1}"] @ self.parameters[f"w{i+1}"].T
                 )
                 self.CACHE[f"dz{i}"] = (
-                    self._relu(self.CACHE[f"z{i}"], derivative=True)
+                    relu(self.CACHE[f"z{i}"], derivative=True)
                     * self.CACHE[f"da{i}"]
                 )
             self.CACHE[f"dw{i}"] = self.CACHE[f"a{i-1}"].T @ self.CACHE[f"dz{i}"]

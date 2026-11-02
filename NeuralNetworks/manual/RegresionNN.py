@@ -1,5 +1,5 @@
 import numpy as np
-
+from manual.utils.act_fun import relu
 
 class RegressionNN:
     def __init__(
@@ -55,7 +55,7 @@ class RegressionNN:
             if i == last:
                 self.CACHE[f"a{i}"] = self.CACHE[f"z{i}"]  # linear output
             else:
-                self.CACHE[f"a{i}"] = self._relu(self.CACHE[f"z{i}"])
+                self.CACHE[f"a{i}"] = relu(self.CACHE[f"z{i}"])
         return self.CACHE[f"a{last}"]
 
     def _loss_function(self, y_true, y_pred, derivative=False):
@@ -66,15 +66,6 @@ class RegressionNN:
             return np.mean((y_pred - y_true) ** 2)
         else:
             return 2.0 * (y_pred - y_true) / y_true.shape[0]
-
-    def _relu(self, z, derivative=False):
-        """
-        ReLU activation
-        """
-        if not derivative:
-            return np.where(z > 0, z, 0)
-        else:
-            return np.where(z > 0, 1, 0)
 
     def _back_prop(self, y_true, y_pred):
         """
@@ -91,7 +82,7 @@ class RegressionNN:
                     self.CACHE[f"dz{i+1}"] @ self.parameters[f"w{i+1}"].T
                 )
                 self.CACHE[f"dz{i}"] = (
-                    self._relu(self.CACHE[f"z{i}"], derivative=True)
+                    relu(self.CACHE[f"z{i}"], derivative=True)
                     * self.CACHE[f"da{i}"]
                 )
             self.CACHE[f"dw{i}"] = self.CACHE[f"a{i-1}"].T @ self.CACHE[f"dz{i}"]
