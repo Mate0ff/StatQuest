@@ -14,6 +14,6 @@ def softmax(y_raw):
     """
     Softmax
     """
-    y_raw = y_raw - np.max(y_raw, axis=1, keepdims=True)
+    y_raw = y_raw - np.max(y_raw, axis=-1, keepdims=True)
     exp = np.exp(y_raw)
-    return exp / np.sum(exp, axis=1, keepdims=True)
+    return exp / np.sum(exp, axis=-1, keepdims=True)
