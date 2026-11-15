@@ -4,22 +4,41 @@ class CNN:
 
     def __init__(
         self,
-        input_shape=(64, 64, 3), # rozmiar wejscia
-        conv_layers=[32, 64, 128], # liczba filtrow w warstwach konw
-        kernel_size=3, # rozmiar filtra k x k
-        pooling_size=2, # rozmiar poolingu z x z 
-        activation="relu", # w aktywacji
-        dense_layers=[256, 64], # liczba neuronow w warstwie klasyfikacyjnej 
-        num_classes=10 # liczba neuronow na wyjsciu
+        layers,
+        loss,
+        optimizer
     ):
-        pass
+        self.layers = layers
+        self.loss = loss
+        self.optimizer = optimizer
 
+    def _forward(self, x):
+        for layer in self.layers:
+            x = layer._forward(x)
+            print(layer.__class__.__name__, x.shape)
+        return x
 
-    
+    def _backward(self, grad):
+        for layer in self.layers:
+            grad = layer._backward(grad)
 
+    def _train_step(self, x, y):
+        logits = self._forward(x)
+        loss_value = self.loss._forward(logits, y)
+        #grad = self.loss._backward(logits, y)
+        #self._backward(grad)
+        #self.optimizer.step(self.layers)
+        return loss_value
 
+    def fit(self, X, Y, epochs=10, batch_size = 32):
+        for epoch in range(epochs):
+            indicies = np.random.permutation(len(X))
+            total_loss = 0
+            for i in range(0, len(X), batch_size):
+                batch = indicies[i:i+batch_size]
+                total_loss += self._train_step(X[batch], Y[batch])
+            print(f"Epoch {epoch + 1}, loss: {total_loss:.4f}")
 
-    # Input data is K x K x 3 size, 3 to kanaly RGB
-    # Filtr trz ma rozimar O x O x 3 
-    # Potem nastepuje pooling po feature map, ktory jest inputem do kolejnej warstwy konwulucyjnej
-    # Po z warstawch konwulucyjnych ostatni pooled feature map jest stakowany i uzywany jako wejscie do prostej sieci klasyfikacyjnej NN
+    def predict(self, x):
+        return np.argmax(self._forward(x), axis=-1)
+
