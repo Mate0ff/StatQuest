@@ -6,7 +6,7 @@ class MaxPooling2D:
         self.pool_size = pool_size
         self.stride = stride
 
-    def forward(self, x):  # size (x,x,y)
+    def _forward(self, x):  # size (x,x,y)
         output_size = int(
             ((x.shape[1] - self.pool_size) / self.stride) + 1
         )  # Pooling output size
@@ -33,5 +33,5 @@ class MaxPooling2D:
                 i += 1
         return output
 
-    def backward(self, gradient):
+    def _backward(self, gradient):
         pass
