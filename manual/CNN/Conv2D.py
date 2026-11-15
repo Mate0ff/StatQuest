@@ -2,12 +2,14 @@ import numpy as np
 
 
 class Conv2D:
-    def __init__(self, input_channels, num_filters, kernel_size=3, stride=1, padding=1):
+    def __init__(self, input_channels, num_filters=32, kernel_size=3, stride=1, padding=1):
         self.input_channels = input_channels
         self.num_filters = num_filters
         self.kernel_size = kernel_size
         self.stride = stride
         self.padding = padding
+
+        self._init_parameters()
 
     def _init_parameters(self):
         self.weights = (
@@ -23,8 +25,9 @@ class Conv2D:
 
     def _forward(self, input):
         layer_input = np.pad(
-            input, (self.padding, self.padding), "constant", constant_values=0
+            input, ((1, 1), (1, 1), (0, 0)), "constant", constant_values=0
         )  # Pad
+        print(layer_input.shape)
         fm_size = int(
             ((layer_input.shape[1] - self.kernel_size + 2 * self.padding) / self.stride)
             + 1
