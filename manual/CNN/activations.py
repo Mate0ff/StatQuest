@@ -21,11 +21,3 @@ class Sigmoid():
     def _backward(self,input):
         return input * (1-input)
     
-class Softmax():
-    def _forward(self, y_raw):
-        y_raw = y_raw - np.max(y_raw, axis=1, keepdims=True)
-        exp = np.exp(y_raw)
-        return exp / np.sum(exp, axis=1, keepdims=True)
-
-    def _backward(self, input): # TODO
-        pass
