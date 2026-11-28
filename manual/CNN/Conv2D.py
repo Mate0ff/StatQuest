@@ -2,12 +2,16 @@ import numpy as np
 
 
 class Conv2D:
-    def __init__(self, input_channels, num_filters=32, kernel_size=3, stride=1, padding=1):
+    def __init__(
+        self, input_channels, num_filters=32, kernel_size=3, stride=1, padding=1
+    ):
         self.input_channels = input_channels
         self.num_filters = num_filters
         self.kernel_size = kernel_size
         self.stride = stride
         self.padding = padding
+
+        self._init_parameters()
 
         self._init_parameters()
 
@@ -23,9 +27,16 @@ class Conv2D:
         )
         self.bias = np.zeros((self.num_filters, 1))
 
-    def _forward(self, input):
+    def _forward(self, input):  # input (x,x,c)
         layer_input = np.pad(
-            input, ((1, 1), (1, 1), (0, 0)), "constant", constant_values=0
+            input,
+            pad_width=(
+                (self.padding, self.padding),
+                (self.padding, self.padding),
+                (0, 0),
+            ),
+            mode="constant",
+            constant_values=0,
         )  # Pad
         print(layer_input.shape)
         fm_size = int(
