@@ -17,23 +17,23 @@ class Conv2D:
 
     def _init_parameters(self):
         self.weights = (
-            np.random.randn(  # 32 kernels, every 3x3, 3 channels
+            np.random.randn(  # 32 kernels, 3 channels, every 3x3,
                 self.num_filters,
-                self.kernel_size,
-                self.kernel_size,
                 self.input_channels,
+                self.kernel_size,
+                self.kernel_size,
             )
             * 0.01
         )
         self.bias = np.zeros((self.num_filters, 1))
 
-    def _forward(self, input):  # input (x,x,c)
+    def _forward(self, input):  # input (c,x,x)
         layer_input = np.pad(
             input,
             pad_width=(
-                (self.padding, self.padding),
-                (self.padding, self.padding),
                 (0, 0),
+                (self.padding, self.padding),
+                (self.padding, self.padding),
             ),
             mode="constant",
             constant_values=0,
@@ -44,7 +44,7 @@ class Conv2D:
             + 1
         )  # Feat map size
         feature_map = np.zeros(
-            (fm_size, fm_size, self.num_filters)
+            (self.num_filters, fm_size, fm_size)  # (filters, y,y)
         )  # Init empty feat map
 
         for k, kernel in enumerate(self.weights):  # Iterate over kernels
@@ -60,20 +60,20 @@ class Conv2D:
                         continue
                     channel_value = (
                         layer_input[
+                            :,
                             width : (width + self.kernel_size),
                             height : (height + self.kernel_size),
-                            :,
                         ]
                         * kernel
                     )  # vectorized channel multiplication
                     sumed = (
-                        np.sum(channel_value, axis=2) + self.bias[k]
+                        np.sum(channel_value, axis=0) + self.bias[k]
                     )  # channel-wise sum of elements
                     fm_value = np.sum(sumed)  # final matrix sum
-                    feature_map[i, j, k] = fm_value
+                    feature_map[k, i, j] = fm_value  # (k,y,y)
                     j += 1
                 i += 1
-        return feature_map
+        return feature_map  # (k, y, y)
 
     def _backward(self, input):
         pass
