@@ -7,5 +7,5 @@ class Flatten:
         self.input_shape = x.shape
         return x.reshape(-1)
 
-    def _backward(self, x):
-        pass
+    def _backward(self, grad):
+        return grad.reshape(self.input_shape)
