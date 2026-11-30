@@ -5,12 +5,13 @@ class MaxPooling2D:
     def __init__(self, pool_size=2, stride=2):
         self.pool_size = pool_size
         self.stride = stride
+        self.max_positions = list()
 
     def _forward(self, x):  # size (k,x,x)
         """
         Input shape (k,x,x)
         """
-        self.binary_mask = np.zeros(x.shape)
+        self.max_positions.clear()
         output_size = int(
             ((x.shape[1] - self.pool_size) / self.stride) + 1
         )  # Pooling output size
@@ -34,9 +35,7 @@ class MaxPooling2D:
                 r, c = np.unravel_index(array2D.argmax(1), window.shape[1:])
                 d = np.arange(window.shape[0])  # (k,)
                 max_vals = window[d, r, c]  # (k,)
-                self.binary_mask[  # TODO co jesli jeden pixel wygrywa pare razy ????????????
-                    np.arange(x.shape[0]), r + i * self.stride, c + j * self.stride
-                ] = 1
+                self.max_positions.append((r*x.shape[1] + c))
                 # assign max values in all kernels
                 output[:, i, j] = max_vals  # (k,)
                 j += 1
