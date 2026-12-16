@@ -3,15 +3,13 @@ import numpy as np
 
 class Conv2D:
     def __init__(
-        self, input_channels, num_filters=32, kernel_size=3, stride=1, padding=1
+        self, input_channels, num_filters=32, filter_size=3, stride=1, padding=1
     ):
         self.input_channels = input_channels
         self.num_filters = num_filters
-        self.kernel_size = kernel_size
+        self.filter_size = filter_size
         self.stride = stride
         self.padding = padding
-
-        self._init_parameters()
 
         self._init_parameters()
 
@@ -20,8 +18,8 @@ class Conv2D:
             np.random.randn(  # 32 kernels, 3 channels, every 3x3,
                 self.num_filters,
                 self.input_channels,
-                self.kernel_size,
-                self.kernel_size,
+                self.filter_size,
+                self.filter_size,
             )
             * 0.01
         )
@@ -40,7 +38,7 @@ class Conv2D:
         )  # Pad
         print(layer_input.shape)
         fm_size = int(
-            ((layer_input.shape[1] - self.kernel_size + 2 * self.padding) / self.stride)
+            ((layer_input.shape[1] - self.filter_size + 2 * self.padding) / self.stride)
             + 1
         )  # Feat map size
         feature_map = np.zeros(
@@ -50,19 +48,19 @@ class Conv2D:
         for k, kernel in enumerate(self.weights):  # Iterate over kernels
             i = 0
             for height in range(0, layer_input.shape[1], self.stride):  # moving down
-                if height + self.kernel_size + 2 > layer_input.shape[1]:
+                if height + self.filter_size + 2 > layer_input.shape[1]:
                     continue
                 j = 0
                 for width in range(
                     0, layer_input.shape[1], self.stride
                 ):  # moving right
-                    if width + self.kernel_size + 2 > layer_input.shape[1]:
+                    if width + self.filter_size + 2 > layer_input.shape[1]:
                         continue
                     channel_value = (
                         layer_input[
                             :,
-                            width : (width + self.kernel_size),
-                            height : (height + self.kernel_size),
+                            width : (width + self.filter_size),
+                            height : (height + self.filter_size),
                         ]
                         * kernel
                     )  # vectorized channel multiplication
