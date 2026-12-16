@@ -37,7 +37,7 @@ class Conv2D:
             constant_values=0,
         )  # Pad
         fm_size = int(
-            ((layer_input.shape[1] - self.filter_size + 2 * self.padding) / self.stride)
+            ((input.shape[1] - self.filter_size + 2 * self.padding) / self.stride)
             + 1
         )  # Feat map size
         feature_map = np.zeros(
