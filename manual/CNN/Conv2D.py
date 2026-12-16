@@ -43,35 +43,32 @@ class Conv2D:
         feature_map = np.zeros(
             (self.num_filters, fm_size, fm_size)  # (filters, y,y)
         )  # Init empty feat map
-
-        for k, kernel in enumerate(self.weights):  # Iterate over kernels
-            i = 0
-            for width in range(0, layer_input.shape[1], self.stride):  # moving down
-                if width + self.filter_size >= layer_input.shape[1] + 1:
+        i = 0
+        for width in range(0, layer_input.shape[1], self.stride):  # moving down
+            if width + self.filter_size >= layer_input.shape[1] + 1:
+                continue
+            j = 0
+            for height in range(
+                0, layer_input.shape[1], self.stride
+            ):  # moving right
+                if height + self.filter_size >= layer_input.shape[1] + 1:
                     continue
-                j = 0
-                for height in range(
-                    0, layer_input.shape[1], self.stride
-                ):  # moving right
-                    if height + self.filter_size >= layer_input.shape[1] + 1:
-                        continue
 
-                    channel_value = (
-                        layer_input[
-                            :,
-                            width : (width + self.filter_size),
-                            height : (height + self.filter_size),
-                        ]
-                        * kernel
-                    )  # vectorized channel multiplication
+                channel_value = (
+                    layer_input[
+                        :,
+                        width : (width + self.filter_size),
+                        height : (height + self.filter_size),
+                    ]
+                    * self.weights
+                )  # vectorized channel multiplication (k, c, x, x)
 
-                    sumed = (
-                        np.sum(channel_value, axis=0) + self.bias[k]
-                    )  # channel-wise sum of elements
-                    fm_value = np.sum(sumed)  # final matrix sum
-                    feature_map[k, i, j] = fm_value  # (k,y,y)
-                    j += 1
-                i += 1
+                sumed = np.sum(channel_value, axis=1) # vectorized sum of elements (k, x, x)
+                fm_value = np.sum(sumed, axis=(1,2)).reshape(self.num_filters, -1) + self.bias  # final matrix sum (k,1)
+
+                feature_map[:, i, j] = fm_value.ravel()  # (k,)
+                j += 1
+            i += 1
         return feature_map  # (k, y, y)
 
     def _backward(self, input):
