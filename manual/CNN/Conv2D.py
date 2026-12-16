@@ -15,7 +15,7 @@ class Conv2D:
 
     def _init_parameters(self):
         self.weights = (
-            np.random.randn(  # 32 kernels, 3 channels, every 3x3,
+            np.random.randn(  # 32 kernels, 3 channels, every filter 3x3,
                 self.num_filters,
                 self.input_channels,
                 self.filter_size,
@@ -36,7 +36,6 @@ class Conv2D:
             mode="constant",
             constant_values=0,
         )  # Pad
-        print(layer_input.shape)
         fm_size = int(
             ((layer_input.shape[1] - self.filter_size + 2 * self.padding) / self.stride)
             + 1
@@ -47,15 +46,16 @@ class Conv2D:
 
         for k, kernel in enumerate(self.weights):  # Iterate over kernels
             i = 0
-            for height in range(0, layer_input.shape[1], self.stride):  # moving down
-                if height + self.filter_size + 2 > layer_input.shape[1]:
+            for width in range(0, layer_input.shape[1], self.stride):  # moving down
+                if width + self.filter_size >= layer_input.shape[1] + 1:
                     continue
                 j = 0
-                for width in range(
+                for height in range(
                     0, layer_input.shape[1], self.stride
                 ):  # moving right
-                    if width + self.filter_size + 2 > layer_input.shape[1]:
+                    if height + self.filter_size >= layer_input.shape[1] + 1:
                         continue
+
                     channel_value = (
                         layer_input[
                             :,
@@ -64,6 +64,7 @@ class Conv2D:
                         ]
                         * kernel
                     )  # vectorized channel multiplication
+
                     sumed = (
                         np.sum(channel_value, axis=0) + self.bias[k]
                     )  # channel-wise sum of elements
