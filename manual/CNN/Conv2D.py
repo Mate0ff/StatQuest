@@ -26,6 +26,7 @@ class Conv2D:
         self.bias = np.zeros((self.num_filters, 1))
 
     def _forward(self, input):  # input (c,x,x)
+
         layer_input = np.pad(
             input,
             pad_width=(
@@ -36,9 +37,12 @@ class Conv2D:
             mode="constant",
             constant_values=0,
         )  # Pad
+
+        self.input_shape = layer_input.shape
+        self.layer_z = layer_input
+
         fm_size = int(
-            ((input.shape[1] - self.filter_size + 2 * self.padding) / self.stride)
-            + 1
+            ((input.shape[1] - self.filter_size + 2 * self.padding) / self.stride) + 1
         )  # Feat map size
         feature_map = np.zeros(
             (self.num_filters, fm_size, fm_size)  # (filters, y,y)
@@ -48,9 +52,7 @@ class Conv2D:
             if width + self.filter_size >= layer_input.shape[1] + 1:
                 continue
             j = 0
-            for height in range(
-                0, layer_input.shape[1], self.stride
-            ):  # moving right
+            for height in range(0, layer_input.shape[1], self.stride):  # moving right
                 if height + self.filter_size >= layer_input.shape[1] + 1:
                     continue
 
@@ -63,16 +65,62 @@ class Conv2D:
                     * self.weights
                 )  # vectorized channel multiplication (k, c, x, x)
 
-                sumed = np.sum(channel_value, axis=1) # vectorized sum of elements (k, x, x)
-                fm_value = np.sum(sumed, axis=(1,2)).reshape(self.num_filters, -1) + self.bias  # final matrix sum (k,1)
+                sumed = np.sum(
+                    channel_value, axis=1
+                )  # vectorized sum of elements (k, x, x)
+                fm_value = (
+                    np.sum(sumed, axis=(1, 2)).reshape(self.num_filters, -1) + self.bias
+                )  # final matrix sum (k,1)
 
                 feature_map[:, i, j] = fm_value.ravel()  # (k,)
                 j += 1
             i += 1
         return feature_map  # (k, y, y)
 
-    def _backward(self, input):
-        pass
+    def _backward(self, grad):  # (k, y=x+pad, y=x+pad)
+
+        self.db = np.sum(grad, axis=(1, 2)).reshape(self.num_filters, 1)
+        self.dw = np.zeros(self.weights.shape)  # (k, c, x, x)
+        dX = np.zeros(self.input_shape)
+
+        i = 0
+        for width in range(0, self.input_shape[1], self.stride):  # moving down
+            if width + self.filter_size >= self.input_shape[1] + 1:
+                continue
+            j = 0
+            for height in range(0, self.input_shape[1], self.stride):  # moving right
+                if height + self.filter_size >= self.input_shape[1] + 1:
+                    continue
+
+                channel_value = np.expand_dims(
+                    self.layer_z[
+                        :,
+                        width : (width + self.filter_size),
+                        height : (height + self.filter_size),
+                    ],
+                    axis=0,
+                )  # (1,3,3,3)
+                channel_value = np.repeat(
+                    channel_value, self.num_filters, axis=0
+                )  # (32,3,3,3)
+
+                # HAND MADE BROADCASTING
+                window_grad = grad[:, i, j].reshape(self.num_filters, -1)  # (32,1)
+                window_grad = np.expand_dims(window_grad, axis=(-1, -2))  # (32,1,1,1)
+                window_grad = np.repeat(
+                    window_grad, self.input_channels, axis=1
+                )  # (32, 3, 1, 1)
+                window_grad = np.repeat(
+                    window_grad, self.filter_size, axis=2
+                )  # (32, 3, 3, 1)
+                window_grad = np.repeat(
+                    window_grad, self.filter_size, axis=3
+                )  # (32, 3, 3, 3)
+
+                self.dw += channel_value * window_grad  # vectorized element mult
+                j += 1
+            i += 1
+        return
 
     def _update_weights(self, grad):
         pass
