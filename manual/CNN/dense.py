@@ -23,6 +23,3 @@ class Dense:
         self.dw = self.x.T @ grad
         return self.dw
 
-    def _update(self, lr):
-        self.weights = self.weights - lr * self.dw
-        self.bias = self.bias - lr * self.db
