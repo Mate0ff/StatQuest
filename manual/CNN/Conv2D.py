@@ -26,7 +26,7 @@ class Conv2D:
         self.bias = np.zeros((self.num_filters, 1))
 
     def _forward(self, input):  # input (c,x,x)
-
+        self.raw_shape = input.shape[1]
         layer_input = np.pad(
             input,
             pad_width=(
@@ -78,7 +78,6 @@ class Conv2D:
         return feature_map  # (k, y, y)
 
     def _backward(self, grad):  # (k, y=x+pad, y=x+pad)
-
         self.db = np.sum(grad, axis=(1, 2)).reshape(self.num_filters, 1)
         self.dw = np.zeros(self.weights.shape)  # (k, c, x, x)
         dX = np.zeros(self.input_shape)
@@ -100,6 +99,7 @@ class Conv2D:
                     ],
                     axis=0,
                 )  # (1,3,3,3)
+
                 channel_value = np.repeat(
                     channel_value, self.num_filters, axis=0
                 )  # (32,3,3,3)
@@ -117,10 +117,21 @@ class Conv2D:
                     window_grad, self.filter_size, axis=3
                 )  # (32, 3, 3, 3)
 
+                dX[
+                    :,
+                    width : (width + self.filter_size),
+                    height : (height + self.filter_size),
+                ] += np.sum(
+                    self.weights * window_grad, axis=0
+                )  # vectorized element mult
+
                 self.dw += channel_value * window_grad  # vectorized element mult
                 j += 1
             i += 1
-        return
+        # remove padded rows and columns
+        upper_bound = dX.shape[1] - self.padding
+        dX = dX[:, self.padding : upper_bound, self.padding : upper_bound]
+        return dX
 
     def _update_weights(self, grad):
         pass
