@@ -132,6 +132,3 @@ class Conv2D:
         upper_bound = dX.shape[1] - self.padding
         dX = dX[:, self.padding : upper_bound, self.padding : upper_bound]
         return dX
-
-    def _update_weights(self, grad):
-        pass
