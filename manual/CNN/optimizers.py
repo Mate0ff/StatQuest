@@ -5,5 +5,5 @@ class SGD():
     def _step(self, layers):
         for layer in layers:
             if hasattr(layer, "weights"):
-                layer.weights -= self.learning_rate * layer.d_weights
-                layer.bias -= self.learning_rate * layer.d_bias
+                layer.weights -= self.learning_rate * layer.dw
+                layer.bias -= self.learning_rate * layer.db
