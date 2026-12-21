@@ -1,5 +1,7 @@
 import numpy as np
 
+# TODO DLACZEGO TU BIAS MA K,1 A NIE 1,K
+
 
 class Conv2D:
     def __init__(
@@ -23,7 +25,7 @@ class Conv2D:
             )
             * 0.01
         )
-        self.bias = np.zeros((self.num_filters, 1))
+        self.bias = np.zeros((1, self.num_filters))
 
     def _forward(self, input):  # input (c,x,x)
         self.raw_shape = input.shape[1]
@@ -69,16 +71,19 @@ class Conv2D:
                     channel_value, axis=1
                 )  # vectorized sum of elements (k, x, x)
                 fm_value = (
-                    np.sum(sumed, axis=(1, 2)).reshape(self.num_filters, -1) + self.bias
-                )  # final matrix sum (k,1)
+                    np.sum(sumed, axis=(1, 2)).reshape(-1, self.num_filters)
+                    + self.bias  # bias (1, b)
+                )  # final matrix sum (1,k)
 
-                feature_map[:, i, j] = fm_value.ravel()  # (k,)
+                feature_map[:, i, j] = fm_value.reshape(
+                    self.num_filters, -1
+                ).ravel()  # (k,)
                 j += 1
             i += 1
         return feature_map  # (k, y, y)
 
     def _backward(self, grad):  # (k, y=x+pad, y=x+pad)
-        self.db = np.sum(grad, axis=(1, 2)).reshape(self.num_filters, 1)
+        self.db = np.sum(grad, axis=(1, 2)).reshape(-1, self.num_filters)
         self.dw = np.zeros(self.weights.shape)  # (k, c, x, x)
         dX = np.zeros(self.input_shape)
 
