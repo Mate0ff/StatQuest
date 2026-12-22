@@ -1,7 +1,5 @@
 import numpy as np
 
-# TODO DLACZEGO TU BIAS MA K,1 A NIE 1,K
-
 
 class Conv2D:
     def __init__(
@@ -27,7 +25,8 @@ class Conv2D:
         )
         self.bias = np.zeros((1, self.num_filters))
 
-    def _forward(self, input):  # input (b,c,x,x)
+    def _forward(self, input):
+        """Input (b, c, x, x)"""
         layer_input = np.pad(
             input,
             pad_width=(
@@ -47,7 +46,7 @@ class Conv2D:
             ((input.shape[-1] - self.filter_size + 2 * self.padding) / self.stride) + 1
         )  # Feat map size
         feature_map = np.zeros(
-            (self.input_shape[0], self.num_filters, fm_size, fm_size)  # (b,k,y,y)
+            (self.input_shape[0], self.num_filters, fm_size, fm_size)  # (b,f,y,y)
         )  # Init empty feat map
         i = 0
         bound = layer_input.shape[-1]
@@ -82,58 +81,62 @@ class Conv2D:
             i += 1
         return feature_map  # (b, f, y, y)
 
-    def _backward(self, grad):  # (k, y=x+pad, y=x+pad)
-        self.db = np.sum(grad, axis=(1, 2)).reshape(-1, self.num_filters)
-        self.dw = np.zeros(self.weights.shape)  # (k, c, x, x)
-        dX = np.zeros(self.input_shape)
-
+    def _backward(self, grad):
+        """Grad size (b, c, x, x)"""
+        self.db = np.sum(grad, axis=(0, -1, -2)).reshape(-1, self.num_filters)  # (1, f)
+        self.dw = np.zeros(self.weights.shape)  # (f, c, w, w)
+        dX = np.zeros(self.input_shape)  # (b, c, x, x)
+        bound = self.input_shape[-1]
         i = 0
-        for width in range(0, self.input_shape[1], self.stride):  # moving down
-            if width + self.filter_size >= self.input_shape[1] + 1:
+        for width in range(0, bound, self.stride):  # moving down
+            if width + self.filter_size >= bound + 1:
                 continue
             j = 0
-            for height in range(0, self.input_shape[1], self.stride):  # moving right
-                if height + self.filter_size >= self.input_shape[1] + 1:
+            for height in range(0, bound, self.stride):  # moving right
+                if height + self.filter_size >= bound + 1:
                     continue
 
                 channel_value = np.expand_dims(
                     self.layer_z[
                         :,
+                        :,
                         width : (width + self.filter_size),
                         height : (height + self.filter_size),
                     ],
-                    axis=0,
-                )  # (1,3,3,3)
+                    axis=1,
+                )  # (b, 1, c, z, z)
 
                 channel_value = np.repeat(
-                    channel_value, self.num_filters, axis=0
-                )  # (32,3,3,3)
-
+                    channel_value, self.num_filters, axis=1
+                )  # (b, f, c, z, z)
                 # HAND MADE BROADCASTING
-                window_grad = grad[:, i, j].reshape(self.num_filters, -1)  # (32,1)
-                window_grad = np.expand_dims(window_grad, axis=(-1, -2))  # (32,1,1,1)
+                window_grad = grad[:, :, i, j].reshape(
+                    self.layer_z.shape[0], self.num_filters, -1
+                )  # (b, f,1)
+                window_grad = np.expand_dims(window_grad, axis=(-1, -2))  # (b, f,1,1,1)
                 window_grad = np.repeat(
-                    window_grad, self.input_channels, axis=1
-                )  # (32, 3, 1, 1)
+                    window_grad, self.input_channels, axis=-3
+                )  # (b, f, c, 1, 1)
                 window_grad = np.repeat(
-                    window_grad, self.filter_size, axis=2
-                )  # (32, 3, 3, 1)
+                    window_grad, self.filter_size, axis=-2
+                )  # (b, f, c, z, 1)
                 window_grad = np.repeat(
-                    window_grad, self.filter_size, axis=3
-                )  # (32, 3, 3, 3)
-
+                    window_grad, self.filter_size, axis=-1
+                )  # (b, f, c, z, z)
                 dX[
+                    :,
                     :,
                     width : (width + self.filter_size),
                     height : (height + self.filter_size),
                 ] += np.sum(
-                    self.weights * window_grad, axis=0
+                    self.weights * window_grad, axis=1
                 )  # vectorized element mult
-
-                self.dw += channel_value * window_grad  # vectorized element mult
+                self.dw += np.sum(
+                    channel_value * window_grad, axis=0
+                )  # vectorized element mult and sum from batches
                 j += 1
             i += 1
         # remove padded rows and columns
-        upper_bound = dX.shape[1] - self.padding
-        dX = dX[:, self.padding : upper_bound, self.padding : upper_bound]
+        upper_bound = dX.shape[-1] - self.padding
+        dX = dX[:, :, self.padding : upper_bound, self.padding : upper_bound]
         return dX
