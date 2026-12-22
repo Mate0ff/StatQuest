@@ -3,7 +3,7 @@ import numpy as np
 
 class SoftmaxCrossEntropy:
     # y true (batch,class)
-    def _forward(self, y_pred, y_true):
+    def _forward(self, y_pred, y_true):  # y_pred (b, l), y_true (b, l)
         self.y_true = y_true
         y_pred = y_pred - np.max(y_pred, axis=-1, keepdims=True)
         exp = np.exp(y_pred)

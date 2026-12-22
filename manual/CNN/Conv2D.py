@@ -17,7 +17,7 @@ class Conv2D:
 
     def _init_parameters(self):
         self.weights = (
-            np.random.randn(  # 32 kernels, 3 channels, every filter 3x3,
+            np.random.randn(  # f filters, c channels, every filter z by z,
                 self.num_filters,
                 self.input_channels,
                 self.filter_size,
@@ -27,60 +27,60 @@ class Conv2D:
         )
         self.bias = np.zeros((1, self.num_filters))
 
-    def _forward(self, input):  # input (c,x,x)
-        self.raw_shape = input.shape[1]
+    def _forward(self, input):  # input (b,c,x,x)
         layer_input = np.pad(
             input,
             pad_width=(
+                (0, 0),
                 (0, 0),
                 (self.padding, self.padding),
                 (self.padding, self.padding),
             ),
             mode="constant",
             constant_values=0,
-        )  # Pad
+        )  # Pad (b, c, x+pad, x+pad)
 
         self.input_shape = layer_input.shape
         self.layer_z = layer_input
 
         fm_size = int(
-            ((input.shape[1] - self.filter_size + 2 * self.padding) / self.stride) + 1
+            ((input.shape[-1] - self.filter_size + 2 * self.padding) / self.stride) + 1
         )  # Feat map size
         feature_map = np.zeros(
-            (self.num_filters, fm_size, fm_size)  # (filters, y,y)
+            (self.input_shape[0], self.num_filters, fm_size, fm_size)  # (b,k,y,y)
         )  # Init empty feat map
         i = 0
-        for width in range(0, layer_input.shape[1], self.stride):  # moving down
-            if width + self.filter_size >= layer_input.shape[1] + 1:
+        bound = layer_input.shape[-1]
+        for width in range(0, bound, self.stride):  # moving down
+            if width + self.filter_size >= bound + 1:
                 continue
             j = 0
-            for height in range(0, layer_input.shape[1], self.stride):  # moving right
-                if height + self.filter_size >= layer_input.shape[1] + 1:
+            for height in range(0, bound, self.stride):  # moving right
+                if height + self.filter_size >= bound + 1:
                     continue
 
-                channel_value = (
-                    layer_input[
-                        :,
-                        width : (width + self.filter_size),
-                        height : (height + self.filter_size),
-                    ]
-                    * self.weights
-                )  # vectorized channel multiplication (k, c, x, x)
+                channel_value = layer_input[
+                    :,
+                    :,
+                    width : (width + self.filter_size),
+                    height : (height + self.filter_size),
+                ]  # (b, c, z, z)
 
+                channel_value = np.expand_dims(channel_value, axis=1)  # (b, 1, c, z, z)
+                channel_value = np.repeat(
+                    channel_value, self.num_filters, axis=1
+                )  # (b, f, c, z, z)
+                channel_value = channel_value * self.weights  # (b, f, c, z, z)
                 sumed = np.sum(
-                    channel_value, axis=1
-                )  # vectorized sum of elements (k, x, x)
+                    channel_value, axis=2
+                )  # vectorized sum of elements (b, f, z, z)
                 fm_value = (
-                    np.sum(sumed, axis=(1, 2)).reshape(-1, self.num_filters)
-                    + self.bias  # bias (1, b)
-                )  # final matrix sum (1,k)
-
-                feature_map[:, i, j] = fm_value.reshape(
-                    self.num_filters, -1
-                ).ravel()  # (k,)
+                    np.sum(sumed, axis=(-1, -2)) + self.bias
+                )  # sum (b,f) + bias (1, f)  final matrix sum (b, f)
+                feature_map[:, :, i, j] = fm_value  # (b,f,1,1)
                 j += 1
             i += 1
-        return feature_map  # (k, y, y)
+        return feature_map  # (b, f, y, y)
 
     def _backward(self, grad):  # (k, y=x+pad, y=x+pad)
         self.db = np.sum(grad, axis=(1, 2)).reshape(-1, self.num_filters)
