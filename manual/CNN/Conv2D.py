@@ -89,14 +89,11 @@ class Conv2D:
         dX = np.zeros(self.input_shape)  # (b, c, x, x)
         bound = self.input_shape[-1]
         i = 0
-        for width in range(0, bound, self.stride):  # moving down
-            if width + self.filter_size >= bound + 1:
-                continue
+        for width in range(0, bound - self.filter_size + 1, self.stride):  # moving down
             j = 0
-            for height in range(0, bound, self.stride):  # moving right
-                if height + self.filter_size >= bound + 1:
-                    continue
-
+            for height in range(
+                0, bound - self.filter_size + 1, self.stride
+            ):  # moving right
                 channel_value = np.expand_dims(
                     self.layer_z[
                         :,
@@ -107,7 +104,6 @@ class Conv2D:
                     axis=1,
                 )  # (b, 1, c, z, z)
 
-                # HAND MADE BROADCASTING
                 window_grad = grad[:, :, i, j]
                 window_grad = window_grad[:, :, None, None, None]  # (b,f,1,1,1)
 
