@@ -65,11 +65,12 @@ class Conv2D:
                     height : (height + self.filter_size),
                 ]  # (b, c, z, z)
 
-                channel_value = np.expand_dims(channel_value, axis=1)  # (b, 1, c, z, z)
-                channel_value = np.repeat(
-                    channel_value, self.num_filters, axis=1
+                channel_value = channel_value[:, None, :, :, :]  # (b, 1, c, z, z)
+
+                channel_value = (
+                    channel_value * self.weights[None, :, :, :, :]  # w (1,f,c,z,z)
                 )  # (b, f, c, z, z)
-                channel_value = channel_value * self.weights  # (b, f, c, z, z)
+
                 sumed = np.sum(
                     channel_value, axis=2
                 )  # vectorized sum of elements (b, f, z, z)
@@ -106,31 +107,17 @@ class Conv2D:
                     axis=1,
                 )  # (b, 1, c, z, z)
 
-                channel_value = np.repeat(
-                    channel_value, self.num_filters, axis=1
-                )  # (b, f, c, z, z)
                 # HAND MADE BROADCASTING
-                window_grad = grad[:, :, i, j].reshape(
-                    self.layer_z.shape[0], self.num_filters, -1
-                )  # (b, f,1)
-                window_grad = np.expand_dims(window_grad, axis=(-1, -2))  # (b, f,1,1,1)
-                window_grad = np.repeat(
-                    window_grad, self.input_channels, axis=-3
-                )  # (b, f, c, 1, 1)
-                window_grad = np.repeat(
-                    window_grad, self.filter_size, axis=-2
-                )  # (b, f, c, z, 1)
-                window_grad = np.repeat(
-                    window_grad, self.filter_size, axis=-1
-                )  # (b, f, c, z, z)
+                window_grad = grad[:, :, i, j]
+                window_grad = window_grad[:, :, None, None, None]  # (b,f,1,1,1)
+
                 dX[
                     :,
                     :,
                     width : (width + self.filter_size),
                     height : (height + self.filter_size),
-                ] += np.sum(
-                    self.weights * window_grad, axis=1
-                )  # vectorized element mult
+                ] += np.sum(self.weights[None, :, :, :, :] * window_grad, axis=1)
+
                 self.dw += np.sum(
                     channel_value * window_grad, axis=0
                 )  # vectorized element mult and sum from batches
