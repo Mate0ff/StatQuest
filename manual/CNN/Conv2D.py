@@ -1,4 +1,5 @@
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 
 
 class Conv2D:
@@ -15,7 +16,7 @@ class Conv2D:
 
     def _init_parameters(self):
         self.weights = (
-            np.random.randn(  # f filters, c channels, every filter z by z,
+            np.random.randn(  # F filters, C channels, FILTER_W, FILTER_H
                 self.num_filters,
                 self.input_channels,
                 self.filter_size,
@@ -23,10 +24,10 @@ class Conv2D:
             )
             * 0.01
         )
-        self.bias = np.zeros((1, self.num_filters))
+        self.bias = np.zeros((1, self.num_filters))  # (1, F)
 
     def _forward(self, input):
-        """Input (b, c, x, x)"""
+        """Input (B, C, X, X)"""
         layer_input = np.pad(
             input,
             pad_width=(
@@ -37,89 +38,60 @@ class Conv2D:
             ),
             mode="constant",
             constant_values=0,
-        )  # Pad (b, c, x+pad, x+pad)
+        )  # Pad (B, C, X+pad, X+pad)
+        self.x_shape = layer_input.shape
+        windows = sliding_window_view(
+            layer_input, (self.filter_size, self.filter_size), axis=(2, 3)
+        )  # get all possible kernel_size X kernel_size windows from last two axis
+        windows = windows[
+            :,  # batch
+            :,  # channel
+            :: self.stride,  # row of windows (out_w)
+            :: self.stride,  # col of windows  (out_h)
+            :,  # row of element
+            :,  # col of element
+        ]
+        # Transform input window into im2col format
+        B, C, W_OUT, H_OUT, FILTER_W, FILTER_H = windows.shape
+        windows = windows.transpose((0, 2, 3, 1, 4, 5))  # im2col dim order
+        windows = windows.reshape(B * W_OUT * H_OUT, C * FILTER_W * FILTER_H)  # im2col
+        self.input_im2col = windows  # save for backward
 
-        self.input_shape = layer_input.shape
-        self.layer_z = layer_input
+        # Transform weights into im2col format
+        F = self.weights.shape[0]
+        window_weights = self.weights.transpose(1, 2, 3, 0)  # im2col dim order
+        window_weights = window_weights.reshape(C * FILTER_W * FILTER_H, F)  # im2col
 
-        fm_size = int(
-            ((input.shape[-1] - self.filter_size + 2 * self.padding) / self.stride) + 1
-        )  # Feat map size
-        feature_map = np.zeros(
-            (self.input_shape[0], self.num_filters, fm_size, fm_size)  # (b,f,y,y)
-        )  # Init empty feat map
-        i = 0
-        bound = layer_input.shape[-1]
-        for width in range(0, bound, self.stride):  # moving down
-            if width + self.filter_size >= bound + 1:
-                continue
-            j = 0
-            for height in range(0, bound, self.stride):  # moving right
-                if height + self.filter_size >= bound + 1:
-                    continue
-
-                channel_value = layer_input[
-                    :,
-                    :,
-                    width : (width + self.filter_size),
-                    height : (height + self.filter_size),
-                ]  # (b, c, z, z)
-
-                channel_value = channel_value[:, None, :, :, :]  # (b, 1, c, z, z)
-
-                channel_value = (
-                    channel_value * self.weights[None, :, :, :, :]  # w (1,f,c,z,z)
-                )  # (b, f, c, z, z)
-
-                sumed = np.sum(
-                    channel_value, axis=2
-                )  # vectorized sum of elements (b, f, z, z)
-                fm_value = (
-                    np.sum(sumed, axis=(-1, -2)) + self.bias
-                )  # sum (b,f) + bias (1, f)  final matrix sum (b, f)
-                feature_map[:, :, i, j] = fm_value  # (b,f,1,1)
-                j += 1
-            i += 1
-        return feature_map  # (b, f, y, y)
+        # GEMM
+        feature_map = windows @ window_weights  # (B * W_OUT * H_OUT, F)
+        feature_map += self.bias  # ... + (1, F)
+        # Return to desired feat map dims
+        feature_map = feature_map.reshape(B, W_OUT, H_OUT, F).transpose(
+            0, 3, 1, 2
+        )  # (B, F, W_OUT, H_OUT)
+        return feature_map  # (B, F, W_OUT, H_OUT)
 
     def _backward(self, grad):
-        """Grad size (b, c, x, x)"""
-        self.db = np.sum(grad, axis=(0, -1, -2)).reshape(-1, self.num_filters)  # (1, f)
-        self.dw = np.zeros(self.weights.shape)  # (f, c, w, w)
-        dX = np.zeros(self.input_shape)  # (b, c, x, x)
-        bound = self.input_shape[-1]
-        i = 0
-        for width in range(0, bound - self.filter_size + 1, self.stride):  # moving down
-            j = 0
-            for height in range(
-                0, bound - self.filter_size + 1, self.stride
-            ):  # moving right
-                channel_value = np.expand_dims(
-                    self.layer_z[
-                        :,
-                        :,
-                        width : (width + self.filter_size),
-                        height : (height + self.filter_size),
-                    ],
-                    axis=1,
-                )  # (b, 1, c, z, z)
+        """Grad size (B, F, W_OUT, H_OUT)"""
 
-                window_grad = grad[:, :, i, j]
-                window_grad = window_grad[:, :, None, None, None]  # (b,f,1,1,1)
+        B, F, W_OUT, H_OUT = grad.shape
+        C = self.weights.shape[1]
+        FILTER_W = self.weights.shape[2]
+        FILTER_H = self.weights.shape[3]
 
-                dX[
-                    :,
-                    :,
-                    width : (width + self.filter_size),
-                    height : (height + self.filter_size),
-                ] += np.sum(self.weights[None, :, :, :, :] * window_grad, axis=1)
+        grad = grad.transpose(0, 2, 3, 1)
+        grad = grad.reshape(B * W_OUT * H_OUT, F)
 
-                self.dw += np.sum(
-                    channel_value * window_grad, axis=0
-                )  # vectorized element mult and sum from batches
-                j += 1
-            i += 1
-        # remove padded rows and columns
+        dw_col = self.input_im2col.T @ grad
+        self.dw = dw_col.T.reshape(F, C, FILTER_W, FILTER_H)
+        self.db = grad.sum(axis=0, keepdims=True)  # (1, F)
+
+        weights = self.weights.transpose(1, 2, 3, 0)  # (C, FILTER_W, FILTER_H, F)
+        weights = weights.reshape(C * FILTER_W * FILTER_H, F)  # im2col
+        dX = grad @ weights.T
+        dX = dX.reshape(self.x_shape)  # (B, C, X, X)
+
+        # remove padded rows and columns only for quadratic input size
         upper_bound = dX.shape[-1] - self.padding
         dX = dX[:, :, self.padding : upper_bound, self.padding : upper_bound]
         return dX
